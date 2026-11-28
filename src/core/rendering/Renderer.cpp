@@ -164,10 +164,11 @@ namespace mdEngine
     const CameraObj& cameraObj,
     const LightingObj& lightingObj,
     const PostProcessingObj& postProcessingObj,
-    const int width, const int height)
+    const int width, const int height,
+    FrameReceiver* frameReceiver)
   {
     float aspect = static_cast<float>(width) / static_cast<float>(height);
-    auto proj = Mat4::perspective(cameraObj.fov, aspect, 0.1f, 1000.0f);
+    auto proj = Mat4::perspective(cameraObj.fov, aspect, NEAR_PLANE, FAR_PLANE);
 
     handleMeshUpdates();
     handleFboResize(width, height);
@@ -223,39 +224,43 @@ namespace mdEngine
         static_cast<GLint>(mesh.vertexAllocation.offset));
     }
 
-    glDisable(GL_MULTISAMPLE);
-
-    glBindFramebuffer(GL_FRAMEBUFFER, solidColorFbo);
-
-    glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
-    glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
-
-    glUseProgram(this->solidColorProgram);
-
-    for (size_t i = 0; i < drawObjCount; i++)
+    // draw id + depth pass for frame receiver
+    if (frameReceiver != nullptr)
     {
-      const auto& drawObj = drawObjs[i];
-      if (!drawObj.drawInIdPass) {
-        continue;
+      glDisable(GL_MULTISAMPLE);
+
+      glBindFramebuffer(GL_FRAMEBUFFER, solidColorFbo);
+
+      glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
+      glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+
+      glUseProgram(this->solidColorProgram);
+
+      for (size_t i = 0; i < drawObjCount; i++)
+      {
+        const auto& drawObj = drawObjs[i];
+        if (!drawObj.drawInIdPass) {
+          continue;
+        }
+
+        const auto& mesh = drawObj.meshHandle;
+
+        const auto mvp = proj * cameraObj.view * drawObj.transform;
+
+        glUniformMatrix4fv(this->solidColorMvpLocation, 1, GL_TRUE, mvp.m);
+        glUniform3f(
+          this->solidColorColorLocation,
+          drawObj.idColor.r / 255.0f,
+          drawObj.idColor.g / 255.0f,
+          drawObj.idColor.b / 255.0f);
+
+        glDrawElementsBaseVertex(
+          drawObj.primitiveType == PrimitiveType::Lines ? GL_LINES : GL_TRIANGLES,
+          mesh.indexCount,
+          GL_UNSIGNED_INT,
+          reinterpret_cast<const void*>(mesh.indexAllocation.offset * sizeof(uint32_t)),
+          static_cast<GLint>(mesh.vertexAllocation.offset));
       }
-
-      const auto& mesh = drawObj.meshHandle;
-
-      const auto mvp = proj * cameraObj.view * drawObj.transform;
-
-      glUniformMatrix4fv(this->solidColorMvpLocation, 1, GL_TRUE, mvp.m);
-      glUniform3f(
-        this->solidColorColorLocation,
-        drawObj.idColor.r / 255.0f,
-        drawObj.idColor.g / 255.0f,
-        drawObj.idColor.b / 255.0f);
-
-      glDrawElementsBaseVertex(
-        drawObj.primitiveType == PrimitiveType::Lines ? GL_LINES : GL_TRIANGLES,
-        mesh.indexCount,
-        GL_UNSIGNED_INT,
-        reinterpret_cast<const void*>(mesh.indexAllocation.offset * sizeof(uint32_t)),
-        static_cast<GLint>(mesh.vertexAllocation.offset));
     }
 
     // bind tex1 to resolve fbo
@@ -291,6 +296,28 @@ namespace mdEngine
 
     if (compositePostProcessor.process(postProcessingTex1, postProcessingTex2, width, height))
       std::swap(postProcessingTex1, postProcessingTex2);
+
+    // get frames for frame receiver
+    if (frameReceiver != nullptr)
+    {
+      std::vector<uint32_t> rgbaBuffer(static_cast<size_t>(width) * height);
+      std::vector<float> depthBuffer(static_cast<size_t>(width) * height);
+      std::vector<Color3> idBuffer(static_cast<size_t>(width) * height);
+
+      glPixelStorei(GL_PACK_ALIGNMENT, 1); // RGB rows are not 4-byte aligned
+
+      glBindFramebuffer(GL_FRAMEBUFFER, postProcessingResolveFbo);
+      glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, postProcessingTex1, 0);
+      glReadPixels(0, 0, width, height, GL_RGBA, GL_UNSIGNED_BYTE, rgbaBuffer.data());
+
+      glBindFramebuffer(GL_FRAMEBUFFER, solidColorFbo);
+      glReadPixels(0, 0, width, height, GL_DEPTH_COMPONENT, GL_FLOAT, depthBuffer.data());
+      glReadPixels(0, 0, width, height, GL_RGB, GL_UNSIGNED_BYTE, idBuffer.data());
+
+      glPixelStorei(GL_PACK_ALIGNMENT, 4);
+
+      frameReceiver->receiveFrame(rgbaBuffer.data(), depthBuffer.data(), idBuffer.data(), width, height);
+    }
 
     return this->postProcessingTex1;
   }
