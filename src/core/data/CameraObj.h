@@ -4,6 +4,9 @@
 
 namespace mdEngine
 {
+  constexpr float NEAR_PLANE = 0.1f;
+  constexpr float FAR_PLANE = 1000.0f;
+
   struct CameraObj
   {
     Mat4 view{};

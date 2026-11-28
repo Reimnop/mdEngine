@@ -3,6 +3,7 @@
 #include <vector>
 #include <glad/gl.h>
 
+#include "FrameReceiver.h"
 #include "MeshHandle.h"
 #include "TextureHandle.h"
 #include "core/data/CameraObj.h"
@@ -31,7 +32,8 @@ namespace mdEngine
       const CameraObj& cameraObj,
       const LightingObj& lightingObj,
       const PostProcessingObj& postProcessingObj,
-      int width, int height);
+      int width, int height,
+      FrameReceiver* frameReceiver = nullptr);
 
     MeshHandle createMesh(const Vertex* vertices, GLsizei vertexCount, const uint32_t* indices, GLsizei indexCount);
     void deleteMesh(MeshHandle meshHandle);

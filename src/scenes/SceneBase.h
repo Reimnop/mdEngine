@@ -23,6 +23,9 @@ protected:
   mdEngine::Renderer* rendererPtr;
   mdEngine::OrbitCamera camera;
 
+  // return a receiver to capture the frame being rendered, or nullptr
+  virtual mdEngine::FrameReceiver* getFrameReceiver() { return nullptr; }
+
   virtual void render(std::vector<mdEngine::DrawObj>& drawObjs, mdEngine::CameraObj& cameraObj, mdEngine::LightingObj& lightingObj, mdEngine::PostProcessingObj& postProcessingObj);
 private:
   std::vector<mdEngine::DrawObj> drawObjs;

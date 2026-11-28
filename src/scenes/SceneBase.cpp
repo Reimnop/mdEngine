@@ -73,7 +73,8 @@ void SceneBase::renderGui()
       lightingObj,
       postProcessingObj,
       viewportSize.x,
-      viewportSize.y);
+      viewportSize.y,
+      getFrameReceiver());
 
     ImGui::Image(colorTex, viewportSize, ImVec2(0, 1), ImVec2(1, 0));
   }

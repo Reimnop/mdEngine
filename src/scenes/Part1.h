@@ -7,6 +7,7 @@
 #include <string>
 #include <vector>
 
+#include "CocoExporter.h"
 #include "ModelLoader.h"
 #include "SceneBase.h"
 #include "Transform.h"
@@ -67,6 +68,7 @@ public:
   void update(float deltaTime) override;
   void renderGui() override;
 protected:
+  mdEngine::FrameReceiver* getFrameReceiver() override;
   void render(std::vector<mdEngine::DrawObj>& drawObjs, mdEngine::CameraObj& cameraObj, mdEngine::LightingObj& lightingObj, mdEngine::PostProcessingObj& postProcessingObj) override;
 private:
   void importModel(const std::string& path);
@@ -77,6 +79,8 @@ private:
   void clearScene();
 
   void drawImportPanel();
+  void drawExportPanel();
+  static void collectInstances(const Model& model, const SceneNode& node, std::vector<CocoExporter::Instance>& instances, std::unordered_map<uint32_t, size_t>& idToInstance);
   void drawSceneTree();
   void drawTreeNode(Model& model, SceneNode& node);
   void drawInspector();
@@ -92,4 +96,7 @@ private:
   std::string importStatus;
   bool importFailed = false;
   std::vector<std::string> importWarnings;
+
+  CocoExporter cocoExporter;
+  char exportDir[512] = "export";
 };
